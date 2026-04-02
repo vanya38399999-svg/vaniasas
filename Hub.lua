@@ -1,13 +1,10 @@
--- VaniaSas Hub | Natural Disaster GOD MODE v2
--- Orbit + Fly + Speed + UI Custom
+-- VaniaSas Hub | Natural Disaster GOD MODE v3
+-- Auto-Reconnect + Fly Speed Slider + Orbit
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local player = Players.LocalPlayer
-local char = player.Character or player.CharacterAdded:Wait()
-local root = char:WaitForChild("HumanoidRootPart")
-local hum = char:WaitForChild("Humanoid")
 
 local Settings = {
     Fly = false,
@@ -18,73 +15,115 @@ local Settings = {
     OrbitRange = 10
 }
 
--- --- СОЗДАНИЕ КРАСИВОГО GUI ---
+-- Переменные персонажа (обновляются при ресете)
+local char, root, hum, bv, bg
+
+local function UpdateCharacter(newChar)
+    char = newChar
+    root = char:WaitForChild("HumanoidRootPart")
+    hum = char:WaitForChild("Humanoid")
+    
+    -- Если флай был включен до ресета, выключаем его визуально для стабильности
+    Settings.Fly = false 
+end
+
+player.CharacterAdded:Connect(UpdateCharacter)
+if player.Character then UpdateCharacter(player.Character) end
+
+-- --- GUI ---
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "VaniaSasNatural"
+ScreenGui.Name = "VaniaSasV3"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.Parent = player:WaitForChild("PlayerGui")
 
 local Main = Instance.new("Frame")
-Main.Size = UDim2.new(0, 280, 0, 350)
-Main.Position = UDim2.new(0.1, 0, 0.4, 0)
+Main.Size = UDim2.new(0, 280, 0, 400)
+Main.Position = UDim2.new(0.1, 0, 0.3, 0)
 Main.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
-Main.BorderSizePixel = 0
 Main.Active = true
 Main.Draggable = true
 Main.Parent = ScreenGui
-
-local Corner = Instance.new("UICorner")
-Corner.CornerRadius = UDim.new(0, 10)
-Corner.Parent = Main
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 10)
 
 local Title = Instance.new("TextLabel")
 Title.Size = UDim2.new(1, 0, 0, 40)
-Title.BackgroundColor3 = Color3.fromRGB(35, 35, 60)
-Title.Text = "VANIA SAS • NATURAL"
+Title.Text = "VANIA SAS • V3"
 Title.TextColor3 = Color3.new(1,1,1)
-Title.Font = Enum.Font.GothamBold
-Title.TextSize = 16
+Title.BackgroundColor3 = Color3.fromRGB(40, 40, 70)
 Title.Parent = Main
 Instance.new("UICorner", Title).CornerRadius = UDim.new(0, 10)
 
-local List = Instance.new("UIListLayout")
-List.Parent = Main
-List.Padding = UDim.new(0, 10)
-List.HorizontalAlignment = Enum.HorizontalAlignment.Center
+local Container = Instance.new("Frame")
+Container.Size = UDim2.new(1, 0, 1, -50)
+Container.Position = UDim2.new(0, 0, 0, 50)
+Container.BackgroundTransparency = 1
+Container.Parent = Main
 
-local Padding = Instance.new("UIPadding")
-Padding.Parent = Main
-Padding.PaddingTop = UDim.new(0, 50)
+local UIList = Instance.new("UIListLayout")
+UIList.Parent = Container
+UIList.Padding = UDim.new(0, 10)
+UIList.HorizontalAlignment = Enum.HorizontalAlignment.Center
 
--- Функция для кнопок
-local function AddToggle(text, key)
+-- Функция кнопки
+local function AddToggle(text, key, callback)
     local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(0.9, 0, 0, 45)
-    btn.BackgroundColor3 = Color3.fromRGB(45, 45, 65)
+    btn.Size = UDim2.new(0.9, 0, 0, 40)
+    btn.BackgroundColor3 = Color3.fromRGB(45, 45, 60)
     btn.Text = text .. ": OFF"
     btn.TextColor3 = Color3.new(1,1,1)
-    btn.Font = Enum.Font.GothamSemibold
-    btn.TextSize = 14
-    btn.Parent = Main
+    btn.Parent = Container
     Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
 
     btn.MouseButton1Click:Connect(function()
         Settings[key] = not Settings[key]
         btn.Text = text .. ": " .. (Settings[key] and "ON" or "OFF")
-        btn.BackgroundColor3 = Settings[key] and Color3.fromRGB(60, 150, 60) or Color3.fromRGB(45, 45, 65)
-        
-        if key == "Fly" then ToggleFly(Settings.Fly) end
+        btn.BackgroundColor3 = Settings[key] and Color3.fromRGB(60, 150, 60) or Color3.fromRGB(45, 45, 60)
+        if callback then callback(Settings[key]) end
     end)
 end
 
-AddToggle("Fly Mode", "Fly")
-AddToggle("Orbit Blocks", "Orbit")
-AddToggle("Super Speed", "SpeedEnabled")
+-- Регулировка скорости (Слайдер)
+local function AddSlider(text, min, max, key)
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(0.9, 0, 0, 20)
+    label.Text = text .. ": " .. Settings[key]
+    label.TextColor3 = Color3.new(1,1,1)
+    label.BackgroundTransparency = 1
+    label.Parent = Container
 
--- --- ЛОГИКА ПОЛЕТА ---
-local bv, bg
-function ToggleFly(state)
-    if state then
+    local sliderFrame = Instance.new("TextButton")
+    sliderFrame.Size = UDim2.new(0.9, 0, 0, 10)
+    sliderFrame.BackgroundColor3 = Color3.fromRGB(100, 100, 120)
+    sliderFrame.Text = ""
+    sliderFrame.Parent = Container
+    Instance.new("UICorner", sliderFrame)
+
+    local bar = Instance.new("Frame")
+    bar.Size = UDim2.new((Settings[key]-min)/(max-min), 0, 1, 0)
+    bar.BackgroundColor3 = Color3.fromRGB(100, 100, 255)
+    bar.Parent = sliderFrame
+    Instance.new("UICorner", bar)
+
+    sliderFrame.MouseButton1Down:Connect(function()
+        local moveConn
+        moveConn = RunService.RenderStepped:Connect(function()
+            local mousePos = UserInputService:GetMouseLocation().X
+            local relativePos = math.clamp((mousePos - sliderFrame.AbsolutePosition.X) / sliderFrame.AbsoluteSize.X, 0, 1)
+            Settings[key] = math.floor(min + (relativePos * (max - min)))
+            bar.Size = UDim2.new(relativePos, 0, 1, 0)
+            label.Text = text .. ": " .. Settings[key]
+        end)
+        UserInputService.InputEnded:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                if moveConn then moveConn:Disconnect() end
+            end
+        end)
+    end)
+end
+
+-- Логика полета
+local function ToggleFly(state)
+    if state and root then
         bv = Instance.new("BodyVelocity", root)
         bg = Instance.new("BodyGyro", root)
         bv.MaxForce = Vector3.new(1e6, 1e6, 1e6)
@@ -95,10 +134,15 @@ function ToggleFly(state)
     end
 end
 
--- --- ОСНОВНОЙ ЦИКЛ ---
+AddToggle("Fly Mode", "Fly", ToggleFly)
+AddSlider("Fly Speed", 10, 250, "FlySpeed")
+AddToggle("Orbit Blocks", "Orbit")
+AddToggle("Super Speed", "SpeedEnabled")
+AddSlider("Walk Speed", 16, 200, "WalkSpeedValue")
+
+-- Цикл
 RunService.RenderStepped:Connect(function()
-    -- Полет
-    if Settings.Fly and bv then
+    if Settings.Fly and bv and root then
         local cam = workspace.CurrentCamera
         local dir = Vector3.new(0,0,0)
         if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir = dir + cam.CFrame.LookVector end
@@ -106,16 +150,14 @@ RunService.RenderStepped:Connect(function()
         bv.Velocity = dir * Settings.FlySpeed
         bg.CFrame = cam.CFrame
     end
-    
-    -- Скорость
     if hum then
         hum.WalkSpeed = Settings.SpeedEnabled and Settings.WalkSpeedValue or 16
     end
 end)
 
--- --- ОРБИТА ---
+-- Орбита
 RunService.Heartbeat:Connect(function()
-    if Settings.Orbit then
+    if Settings.Orbit and root then
         local time = tick() * 3
         local parts = workspace:GetPartBoundsInRadius(root.Position, 30)
         local count = 0
@@ -125,11 +167,8 @@ RunService.Heartbeat:Connect(function()
                 if count > 8 then break end
                 p.CanCollide = false
                 local angle = time + (count * (math.pi * 2 / 8))
-                p.Velocity = (root.Position + Vector3.new(math.cos(angle)*Settings.OrbitRange, 5, math.sin(angle)*Settings.OrbitRange) - p.Position) * 15
+                p.Velocity = (root.Position + Vector3.new(math.cos(angle)*Settings.OrbitRange, 7, math.sin(angle)*Settings.OrbitRange) - p.Position) * 15
             end
         end
     end
 end)
-
-print("✅ Natural Hub V2 Loaded!")
-
